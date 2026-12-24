@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+URL = "https://telegram.org/dl/android/apk"
+PACKAGE = "org.telegram.messenger.web"
+
+def run(*args, capture=False):
+    return subprocess.run(args, check=True, text=True, capture_output=capture, timeout=180 if capture else None).stdout
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("app", choices=["telegram"])
+    p.add_argument("--serial", required=True)
+    p.add_argument("--signer-sha256", default=os.environ.get("TELEGRAM_SIGNER_SHA256"))
+    p.add_argument("--refresh", action="store_true")
+    args = p.parse_args()
+    if not re.fullmatch(r"emulator-\d+", args.serial):
+        p.error("Explicit emulator serial required")
+    adb = ("adb", "-s", args.serial)
+    if run(*adb, "shell", "getprop", "sys.boot_completed", capture=True).strip() != "1":
+        raise SystemExit("Emulator not ready")
+    installed = run(*adb, "shell", "pm", "list", "packages", PACKAGE, capture=True)
+    if args.refresh or "package:"+PACKAGE not in installed.splitlines():
+        if not args.signer_sha256 or not re.fullmatch(r"[0-9a-fA-F]{64}", args.signer_sha256):
+            p.error("Provide independently verified Telegram signing certificate SHA-256")
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp)/"telegram.apk"
+            run("curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
+                "--max-time", "180", "--max-filesize", "250000000", "--output", str(apk), URL)
+            signature = run("apksigner", "verify", "--print-certs", str(apk), capture=True)
+            signers = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", signature)
+            if [s.lower() for s in signers] != [args.signer_sha256.lower()]:
+                raise SystemExit("Unexpected APK signer")
+            package = run("apkanalyzer", "manifest", "application-id", str(apk), capture=True).strip()
+            if package != PACKAGE:
+                raise SystemExit("Unexpected APK package")
+            with apk.open("rb") as f:
+                print("APK SHA-256:", hashlib.file_digest(f, "sha256").hexdigest())
+            run(*adb, "install", "-r", str(apk))
+    run("scrcpy", "-s", args.serial, "--new-display=1080x1920",
+        "--no-vd-system-decorations", "--start-app="+PACKAGE, "--window-title=Telegram")
+
+if __name__ == "__main__":
+    main()
