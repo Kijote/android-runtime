@@ -19,7 +19,13 @@ def adb(serial, *args):
 
 def start(serial):
     subprocess.run(["bash", "build-probe.sh"], check=True)
-    path = adb(serial, "shell", "pm", "path", PACKAGE).removeprefix("package:")
+    packages = adb(serial, "shell", "pm", "list", "packages", "-f", PACKAGE)
+    path = None
+    for line in packages.splitlines():
+        apk_path, _, name = line.rpartition("=")
+        if name == PACKAGE and apk_path.startswith("package:"):
+            path = apk_path.removeprefix("package:")
+            break
     with APK.open("rb") as apk:
         digest = hashlib.file_digest(apk, "sha256").hexdigest()
     if not path or adb(serial, "shell", "sha256sum", path).split()[:1] != [digest]:
