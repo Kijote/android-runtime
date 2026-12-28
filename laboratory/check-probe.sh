@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source ./runtime-env.sh
 serial=emulator-5554
 python3 - <<'PY'
 import runpy
