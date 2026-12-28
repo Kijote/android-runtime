@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+serial=emulator-5554
+python3 - <<'PY'
+import runpy
+import time
+
+probe = runpy.run_path("probe-session.py")
+serial = "emulator-5554"
+minimum = probe["start_installed_build"](serial)
+for _ in range(20):
+    if probe["healthy"](serial, minimum):
+        print("Fresh heartbeat from diagnostic service", flush=True)
+        break
+    time.sleep(1)
+else:
+    raise SystemExit("No fresh heartbeat")
+PY
+PYTHONPATH=src python3 laboratory/verify_gps.py "$serial" -32.8895 -68.8458
+abis=$(adb -s "$serial" shell getprop ro.product.cpu.abilist)
+echo "Guest ABIs: $abis"
+if [[ "$abis" == *arm64-v8a* || "$abis" == *armeabi-v7a* ]]; then
+  python3 run-app exteragram --serial "$serial" --install-only
+  pkg=com.exteragram.messenger
+  component=$(adb -s "$serial" shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
+  adb -s "$serial" shell am start -W -n "$component"
+  adb -s "$serial" shell pidof "$pkg"
+fi

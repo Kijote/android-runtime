@@ -31,3 +31,13 @@ jobs:
         with:
           name: runtime-probe-debug
           path: probe/app/build/outputs/apk/debug/*.apk
+      - name: Enable KVM for emulator test
+        run: sudo chmod a+rw /dev/kvm
+      - name: Verify live heartbeat, GPS and compatible client
+        timeout-minutes: 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: bash laboratory/check-probe.sh

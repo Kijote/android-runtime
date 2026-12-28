@@ -19,6 +19,10 @@ def adb(serial, *args):
 
 def start(serial):
     subprocess.run(["bash", "build-probe.sh"], check=True)
+    return start_installed_build(serial)
+
+
+def start_installed_build(serial):
     packages = adb(serial, "shell", "pm", "list", "packages", "-f", PACKAGE)
     path = None
     for line in packages.splitlines():
@@ -74,6 +78,7 @@ def monitor(serial, minimum, active, stop):
 
 
 def main(serial, args):
+    client = args.pop(0) if args[:1] == ["exteragram"] else "telegram"
     stop = threading.Event()
     try:
         minimum = start(serial)
@@ -85,7 +90,7 @@ def main(serial, args):
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print("[probe] No se pudo iniciar:", error, getattr(error, "stderr", "") or "", file=sys.stderr)
     try:
-        return subprocess.call([sys.executable, "run-app", "telegram", "--serial", serial, *args])
+        return subprocess.call([sys.executable, "run-app", client, "--serial", serial, *args])
     finally:
         stop.set()
 

@@ -11,45 +11,66 @@ import tempfile
 
 URL = "https://telegram.org/dl/android/apk"
 PACKAGE = "org.telegram.messenger.web"
+EXTERA_URL = "https://github.com/exteraSquad/exteraGram/releases/download/v13.2.2/exteraGram-lite-universal-20261124.apk"
+EXTERA_DIGEST = "d21501c750c35edae9c538d936509d0d43660d107de497d80d768cd8720deae0"
+EXTERA_SIGNER = "f1a56d605801a6a73d7270f7ce5a9b126e6669955d2536011dfb20f5f15bf754"
 
 def run(*args, capture=False):
     return subprocess.run(args, check=True, text=True, capture_output=capture, timeout=180 if capture else None).stdout
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("app", choices=["telegram"])
+    p.add_argument("app", choices=["telegram", "exteragram"])
     p.add_argument("--serial", required=True)
     p.add_argument("--signer-sha256", default=os.environ.get("TELEGRAM_SIGNER_SHA256"))
     p.add_argument("--refresh", action="store_true")
+    p.add_argument("--install-only", action="store_true")
     args = p.parse_args()
+    extera = args.app == "exteragram"
+    package = "com.exteragram.messenger" if extera else PACKAGE
+    title = "exteraGram Lite" if extera else "Telegram"
+    signer = EXTERA_SIGNER if extera else args.signer_sha256
     if not re.fullmatch(r"emulator-\d+", args.serial):
         p.error("Explicit emulator serial required")
     adb = ("adb", "-s", args.serial)
     if run(*adb, "shell", "getprop", "sys.boot_completed", capture=True).strip() != "1":
         raise SystemExit("Emulator not ready")
-    installed = run(*adb, "shell", "pm", "list", "packages", PACKAGE, capture=True)
-    if args.refresh or "package:"+PACKAGE not in installed.splitlines():
-        if not args.signer_sha256 or not re.fullmatch(r"[0-9a-fA-F]{64}", args.signer_sha256):
+    if extera:
+        abis = run(*adb, "shell", "getprop", "ro.product.cpu.abilist", capture=True).strip().split(",")
+        if not {"arm64-v8a", "armeabi-v7a"}.intersection(abis):
+            raise SystemExit(f"exteraGram Lite 13.2.2 requires ARM support. Guest ABIs: {', '.join(abis)}")
+    installed = run(*adb, "shell", "pm", "list", "packages", package, capture=True)
+    present = "package:"+package in installed.splitlines()
+    if present and extera and not args.refresh:
+        base = run(*adb, "shell", "pm", "path", package, capture=True).strip().removeprefix("package:")
+        present = run(*adb, "shell", "sha256sum", base, capture=True).split()[:1] == [EXTERA_DIGEST]
+    if args.refresh or not present:
+        if not signer or not re.fullmatch(r"[0-9a-fA-F]{64}", signer):
             p.error("Provide independently verified Telegram signing certificate SHA-256")
         with tempfile.TemporaryDirectory() as tmp:
-            apk = Path(tmp)/"telegram.apk"
+            apk = Path(tmp)/(args.app + ".apk")
             run("curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
-                "--max-time", "180", "--max-filesize", "250000000", "--output", str(apk), URL)
+                "--max-time", "180", "--max-filesize", "250000000", "--output", str(apk), EXTERA_URL if extera else URL)
             signature = run("apksigner", "verify", "--print-certs", str(apk), capture=True)
             signers = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", signature)
-            if [s.lower() for s in signers] != [args.signer_sha256.lower()]:
+            if [s.lower() for s in signers] != [signer.lower()]:
                 raise SystemExit("Unexpected APK signer")
-            package = run("apkanalyzer", "manifest", "application-id", str(apk), capture=True).strip()
-            if package != PACKAGE:
+            declared_package = run("apkanalyzer", "manifest", "application-id", str(apk), capture=True).strip()
+            if declared_package != package:
                 raise SystemExit("Unexpected APK package")
             with apk.open("rb") as f:
-                print("APK SHA-256:", hashlib.file_digest(f, "sha256").hexdigest())
+                digest = hashlib.file_digest(f, "sha256").hexdigest()
+            if extera and digest != EXTERA_DIGEST:
+                raise SystemExit("Unexpected exteraGram release digest")
+            print("APK SHA-256:", digest)
             run(*adb, "install", "-r", str(apk))
+    if args.install_only:
+        return
     os.environ["ADB"] = shutil.which("adb") or "adb"
     try:
         run("scrcpy", "-s", args.serial, "--new-display=720x1280/320",
             "--no-audio", "--max-fps=30", "--video-bit-rate=4M",
-            "--no-vd-system-decorations", "--start-app="+PACKAGE, "--window-title=Telegram")
+            "--no-vd-system-decorations", "--start-app="+package, "--window-title="+title)
     except subprocess.CalledProcessError as exc:
         print("Display session failed; checking emulator transport:", file=sys.stderr)
         subprocess.run([*adb, "get-state"], timeout=10, check=False)
