@@ -5,6 +5,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <application android:label="Runtime Diagnostics" android:allowBackup="false">
+        <activity android:name=".CoordinatesActivity" android:label="Ver coordenadas" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="geo"/>
+            </intent-filter>
+        </activity>
         <service android:name=".ProbeService" android:exported="true" android:permission="android.permission.DUMP" android:foregroundServiceType="location"/>
     </application>
 </manifest>

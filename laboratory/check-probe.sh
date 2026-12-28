@@ -18,6 +18,9 @@ else:
     raise SystemExit("No fresh heartbeat")
 PY
 PYTHONPATH=src python3 laboratory/verify_gps.py "$serial" -32.8895 -68.8458
+adb -s "$serial" shell am start -W -a android.intent.action.VIEW -d geo:-32.8895,-68.8458 -p org.androidruntime.probe
+adb -s "$serial" shell uiautomator dump /data/local/tmp/coordinates.xml
+adb -s "$serial" shell cat /data/local/tmp/coordinates.xml | grep -F 'Longitud: -68.8458'
 abis=$(adb -s "$serial" shell getprop ro.product.cpu.abilist)
 echo "Guest ABIs: $abis"
 if [[ "$abis" == *arm64-v8a* || "$abis" == *armeabi-v7a* ]]; then

@@ -1,4 +1,5 @@
 """Launch Telegram alongside the diagnostic service on the selected lab AVD."""
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -86,6 +87,10 @@ def main(serial, args):
         while not (active := healthy(serial, minimum)) and time.monotonic() < deadline:
             time.sleep(1)
         status(active)
+        if active:
+            env = dict(os.environ, PYTHONPATH="src")
+            subprocess.run([sys.executable, "laboratory/verify_gps.py", serial, "-32.8895", "-68.8458"],
+                           env=env, check=True)
         threading.Thread(target=monitor, args=(serial, minimum, active, stop), daemon=True).start()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print("[probe] No se pudo iniciar:", error, getattr(error, "stderr", "") or "", file=sys.stderr)
