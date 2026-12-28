@@ -25,8 +25,8 @@ class ProbeService : Service(), LocationListener {
     }
     override fun onCreate() {
         super.onCreate()
-        manager = getSystemService(LocationManager::class.java)
-        val notifications = getSystemService(NotificationManager::class.java)
+        manager = requireNotNull(getSystemService(LocationManager::class.java))
+        val notifications = requireNotNull(getSystemService(NotificationManager::class.java))
         notifications.createNotificationChannel(NotificationChannel("diagnostics", "Runtime diagnostics", NotificationManager.IMPORTANCE_LOW))
         startForeground(1, Notification.Builder(this, "diagnostics")
             .setContentTitle("Runtime diagnostics").setSmallIcon(android.R.drawable.ic_menu_info_details).build())

@@ -11,7 +11,7 @@ for ((i=0;i<180;i++)); do
   if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
     [[ "$(adb -s "$serial" emu avd name | head -n1 | tr -d '\r')" == android-runtime ]] || { echo "Unexpected AVD"; exit 1; }
     export TELEGRAM_SIGNER_SHA256="${TELEGRAM_SIGNER_SHA256:-49c1522548ebacd46ce322b6fd47f6092bb745d0f88082145caf35e14dcc38e1}"
-    exec python3 run-app telegram --serial "$serial" "$@"
+    exec python3 probe-session.py "$serial" "$@"
   fi
   sleep 2
 done
