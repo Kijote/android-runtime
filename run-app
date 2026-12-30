@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from display_runtime import present
+from display_runtime import present as open_display
 import argparse
 import hashlib
 import os
@@ -76,7 +76,7 @@ def main():
         return
     os.environ["ADB"] = shutil.which("adb") or "adb"
     try:
-        present(args.display, args.touch, args.output, args.serial, package, title, args.duration, args.touch_driver)
+        open_display(args.display, args.touch, args.output, args.serial, package, title, args.duration, args.touch_driver)
     except (ValueError, OSError) as exc:
         raise SystemExit(str(exc))
     except subprocess.CalledProcessError as exc:
