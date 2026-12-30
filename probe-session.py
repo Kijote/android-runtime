@@ -1,5 +1,6 @@
 """Launch Telegram alongside the diagnostic service on the selected lab AVD."""
 import os
+from gps_panel import launch
 import hashlib
 import json
 from pathlib import Path
@@ -81,6 +82,7 @@ def monitor(serial, minimum, active, stop):
 def main(serial, args):
     client = args.pop(0) if args[:1] == ["exteragram"] else "telegram"
     stop = threading.Event()
+    panel = None
     try:
         minimum = start(serial)
         deadline = time.monotonic() + 20
@@ -88,9 +90,7 @@ def main(serial, args):
             time.sleep(1)
         status(active)
         if active:
-            env = dict(os.environ, PYTHONPATH="src")
-            subprocess.run([sys.executable, "laboratory/verify_gps.py", serial, "-32.8895", "-68.8458"],
-                           env=env, check=True)
+            panel = launch(serial, client)
         threading.Thread(target=monitor, args=(serial, minimum, active, stop), daemon=True).start()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print("[probe] No se pudo iniciar:", error, getattr(error, "stderr", "") or "", file=sys.stderr)
@@ -98,6 +98,9 @@ def main(serial, args):
         return subprocess.call([sys.executable, "run-app", client, "--serial", serial, *args])
     finally:
         stop.set()
+        if panel:
+            panel.shutdown()
+            panel.server_close()
 
 
 if __name__ == "__main__":

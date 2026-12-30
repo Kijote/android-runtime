@@ -28,5 +28,15 @@ if [[ "$abis" == *arm64-v8a* || "$abis" == *armeabi-v7a* ]]; then
   pkg=com.exteragram.messenger
   component=$(adb -s "$serial" shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
   adb -s "$serial" shell am start -W -n "$component"
-  adb -s "$serial" shell pidof "$pkg"
+  before=$(adb -s "$serial" shell pidof "$pkg")
+  python3 - <<'PY'
+from gps_panel import Controller, Position
+c = Controller("emulator-5554", "exteragram")
+for target in (Position(-32.8895,-68.8458), Position(-31.4201,-64.1888)):
+    result = c.apply(target)
+    print(result)
+    assert result["state"] == "confirmada"
+assert Controller("emulator-5554", "exteragram").position == target
+PY
+  test "$before" = "$(adb -s "$serial" shell pidof "$pkg")"
 fi

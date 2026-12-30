@@ -1,0 +1,29 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GPS virtual</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>body{font:16px system-ui;margin:1rem auto;max-width:64rem;padding:0 1rem}#map{height:54vh;background:#eee}form{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}input,button{font:inherit}output{white-space:pre-line}</style>
+<h1>GPS virtual</h1><p>Seleccioná un punto o ingresá sus coordenadas. El cambio se aplica a toda la instancia Android.</p>
+<div id="map"></div><form><label>Latitud <input id="lat" required type="number" step="any" min="-90" max="90"></label><label>Longitud <input id="lon" required type="number" step="any" min="-180" max="180"></label><button>Aplicar</button></form><output aria-live="polite"></output>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const form=document.querySelector('form'), statusBox=document.querySelector('output');
+let map, requested, observed, draft;
+function point(p){return [p.latitude,p.longitude]}
+function select(a,b){lat.value=a;lon.value=b;if(map) draft.setLatLng([a,b]).addTo(map)}
+function render(data){
+  const r=point(data.requested), o=data.observed && point(data.observed);
+  select(...r);
+  if(map){draft.remove();requested.setLatLng(r).addTo(map);observed.remove();if(o) observed.setLatLng(o).addTo(map);map.panTo(r)}
+  statusBox.textContent='Solicitada (azul): '+r.join(', ')+'\nÚltima lectura del agente (verde): '+(o?o.join(', '):'pendiente')+'\nValidación: '+data.state+(o?' · '+data.error_m.toFixed(2)+' m':'');
+}
+async function init(){
+  const data=await (await fetch(location.pathname+'/state')).json();
+  if(window.L){map=L.map('map').setView(point(data.requested),13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    requested=L.circleMarker([0,0],{radius:12,color:'#1666bc',fill:false});observed=L.circleMarker([0,0],{radius:5,color:'#157845'});draft=L.marker([0,0]);
+    map.on('click',e=>select(e.latlng.lat,e.latlng.lng));
+  }render(data)
+}
+form.onsubmit=async e=>{e.preventDefault();form.querySelector('button').disabled=true;statusBox.textContent='Esperando lectura GPS…';if(map)observed.remove();
+try{const res=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({latitude:lat.valueAsNumber,longitude:lon.valueAsNumber})});if(!res.ok)throw Error(res.status);render(await res.json())}catch(err){statusBox.textContent='Falló la verificación: '+err}finally{form.querySelector('button').disabled=false}};
+init().catch(e=>statusBox.textContent=String(e));
+</script></html>
