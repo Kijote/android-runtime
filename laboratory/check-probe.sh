@@ -45,4 +45,8 @@ PY
   command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
   python3 run-app exteragram --serial "$serial" --display ffmpeg --output "$work/session.mkv" --duration 12
   ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$work/session.mkv" | grep -Fx '720,1280'
+  sudo apt-get install -y xvfb xauth python3-tk python3-pil.imagetk
+  PYTHONPATH=. xvfb-run -a /usr/bin/python3 tests/check_mux_views.py
+  xvfb-run -a /usr/bin/python3 run-app exteragram --serial "$serial" --display mux --output "$work/mux.mkv" --duration 12
+  ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$work/mux.mkv" | grep -Fx '720,1280'
 fi

@@ -7,3 +7,7 @@ An installed Python distribution can register a class in the `android_runtime.di
 The example in extensions/tk-window uses PyAV and Tk for presentation. Install python3-tk and python3-venv, activate a venv, run `pip install ./extensions/tk-window`, then `bash run-telegram.sh exteragram --display tk` in that environment. F8 toggles pointer forwarding. Letterbox margins are excluded; coordinates use the decoded frame's pixels. This adapter supports one pointer. A desktop session is required.
 
 Custom touch drivers register in android_runtime.touch, declare api_version=1, runtime="emulator" and capabilities={"single-contact"}, and implement send(serial, display_id, action, x, y). Select with --touch-driver NAME on a compatible presenter. The default independent driver uses adb shell input -d. The session binds contacts to the display ID reported at creation and invalidates it at teardown. Plugins run as the local user; install trusted packages.
+
+## Simultaneous destinations
+
+Run `bash run-telegram.sh exteragram --display mux --output session.mkv`. The control window can open or reopen a primary touch view and a read-only mirror. Closing either viewer leaves capture and recording running. Close the controls or choose Finalizar grabación to finalize the MKV. Use --duration for a bounded session. The file is the silent encoded Android video; preview windows share the latest decoded frame and scale it independently. This mode uses one Android display and one capture, and requires Tk, Pillow with ImageTk and FFmpeg (installed by setup.sh).

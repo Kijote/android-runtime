@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 sudo apt-get update
-sudo apt-get install -y curl unzip python3 openjdk-17-jdk qemu-kvm ffmpeg
+sudo apt-get install -y curl unzip python3 openjdk-17-jdk qemu-kvm ffmpeg python3-tk python3-pil.imagetk
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 mkdir -p "$ANDROID_HOME/cmdline-tools"
 if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then

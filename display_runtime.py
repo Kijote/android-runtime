@@ -2,6 +2,8 @@
 import os
 import re
 import shutil
+import signal
+from mux_display import Multiplex
 import subprocess
 import tempfile
 import threading
@@ -92,6 +94,12 @@ def stream(plugin, session, output):
         args = session.command() + ["--no-window", "--record-format=mkv", "--record=" + fifo]
         with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, bufsize=1) as capture:
+            def stop_capture():
+                if capture.poll() is None:
+                    capture.send_signal(signal.SIGINT)
+
+            session.stop_capture = stop_capture
+
             def watch():
                 for line in capture.stdout:
                     print(line.rstrip(), flush=True)
@@ -119,7 +127,7 @@ def stream(plugin, session, output):
 
 
 def present(name, touch, output, serial, package, title, duration=None, driver=None):
-    builtins = {"scrcpy": Window, "ffmpeg": Recording}
+    builtins = {"scrcpy": Window, "ffmpeg": Recording, "mux": Multiplex}
     if name in builtins:
         plugin = builtins[name]()
     else:
