@@ -39,4 +39,10 @@ for target in (Position(-32.8895,-68.8458), Position(-31.4201,-64.1888)):
 assert Controller("emulator-5554", "exteragram").position == target
 PY
   test "$before" = "$(adb -s "$serial" shell pidof "$pkg")"
+  work=$(mktemp -d)
+  curl -fsSL https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-linux-x86_64-v3.3.4.tar.gz | tar -xz -C "$work"
+  export PATH="$work/scrcpy-linux-x86_64-v3.3.4:$PATH"
+  command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+  python3 run-app exteragram --serial "$serial" --display ffmpeg --output "$work/session.mkv" --duration 12
+  ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$work/session.mkv" | grep -Fx '720,1280'
 fi

@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "android-runtime-tk-window"
+version = "0.1.0"
+dependencies = ["av>=12", "Pillow>=10"]
+
+[project.entry-points."android_runtime.displays"]
+tk = "tk_window:Presenter"
+
+[tool.setuptools]
+py-modules = ["tk_window"]

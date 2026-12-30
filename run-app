@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from display_runtime import present
 import argparse
 import hashlib
 import os
@@ -25,7 +26,14 @@ def main():
     p.add_argument("--signer-sha256", default=os.environ.get("TELEGRAM_SIGNER_SHA256"))
     p.add_argument("--refresh", action="store_true")
     p.add_argument("--install-only", action="store_true")
+    p.add_argument("--display", default="scrcpy")
+    p.add_argument("--touch", choices=["auto", "on", "off"], default="auto")
+    p.add_argument("--touch-driver")
+    p.add_argument("--output")
+    p.add_argument("--duration", type=int)
     args = p.parse_args()
+    if args.duration is not None and args.duration <= 0:
+        p.error("Duration must be positive (seconds)")
     extera = args.app == "exteragram"
     package = "com.exteragram.messenger" if extera else PACKAGE
     title = "exteraGram Lite" if extera else "Telegram"
@@ -68,9 +76,9 @@ def main():
         return
     os.environ["ADB"] = shutil.which("adb") or "adb"
     try:
-        run("scrcpy", "-s", args.serial, "--new-display=720x1280/320",
-            "--no-audio", "--max-fps=30", "--video-bit-rate=4M",
-            "--no-vd-system-decorations", "--start-app="+package, "--window-title="+title)
+        present(args.display, args.touch, args.output, args.serial, package, title, args.duration, args.touch_driver)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc))
     except subprocess.CalledProcessError as exc:
         print("Display session failed; checking emulator transport:", file=sys.stderr)
         subprocess.run([*adb, "get-state"], timeout=10, check=False)
