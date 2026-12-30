@@ -1,8 +1,7 @@
 """Xvfb acceptance test with a deterministic real-time capture and real FFmpeg."""
 import subprocess
-import sys
+import os
 import tempfile
-import threading
 import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
@@ -12,7 +11,7 @@ from mux_display import Multiplex
 
 with tempfile.TemporaryDirectory() as work:
     fifo = Path(work) / "video.mkv"
-    fifo.mkfifo()
+    os.mkfifo(fifo)
     output = Path(work) / "session.mkv"
     session = Session("fixture", "test", "Fixture", False, 8, AdbTouch())
     session.display_id = "7"
