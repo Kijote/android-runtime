@@ -1,12 +1,11 @@
 """Run with PYTHONPATH=src against a dedicated laboratory emulator."""
 import argparse
 import json
-import queue
+import math
 import subprocess
-import threading
 import time
 from android_runtime.gps import EmulatorGPS, Position, distance_m
-from android_runtime.telemetry import events
+from android_runtime.telemetry import decode
 
 def main():
     p = argparse.ArgumentParser()
@@ -18,29 +17,30 @@ def main():
     position = Position(args.latitude, args.longitude)
     if args.timeout <= 0:
         p.error("timeout must be positive")
-    inbox = queue.Queue()
-    def receive():
-        try:
-            for event in events(args.serial):
-                inbox.put(event)
-        except Exception as exc:
-            inbox.put(exc)
-    threading.Thread(target=receive, daemon=True).start()
+    if not math.isfinite(args.timeout):
+        p.error("timeout must be finite")
+    pid = subprocess.check_output(["adb", "-s", args.serial, "shell", "pidof", "org.androidruntime.probe"], text=True, timeout=10).strip()
+    if not pid.isdecimal():
+        raise SystemExit("Probe process unavailable")
     # Establish a guest monotonic lower bound before injecting the fix.
     uptime = subprocess.check_output(["adb", "-s", args.serial, "shell", "cat", "/proc/uptime"], text=True, timeout=10)
     lower_bound = int(float(uptime.split()[0]) * 1e9)
     request = EmulatorGPS().apply(args.serial, position)
     deadline = time.monotonic() + args.timeout
     while time.monotonic() < deadline:
-        try:
-            event = inbox.get(timeout=max(0.01, deadline-time.monotonic()))
-        except queue.Empty:
-            break
-        if isinstance(event, Exception):
-            raise event
-        if event.probe != "gps":
-            continue
-        data = event.payload
+        lines = subprocess.check_output(["adb", "-s", args.serial, "logcat", "--pid=" + pid,
+                                         "-d", "-v", "raw", "RuntimeProbe:I", "*:S"],
+                                        text=True, timeout=10).splitlines()
+        data = {}
+        for line in reversed(lines):
+            try:
+                event = decode(args.serial, line)
+            except (ValueError, KeyError, TypeError):
+                continue
+            if event.probe == "gps" and event.observed_elapsed_ns > lower_bound:
+                data = event.payload
+                break
+        time.sleep(0.25)
         if data.get("state") in ("permission_denied", "unavailable", "disabled"):
             raise SystemExit(json.dumps(data))
         if data.get("state") != "fix" or data.get("fix_elapsed_ns", 0) <= lower_bound:
